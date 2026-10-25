@@ -339,17 +339,93 @@ function createMonkeyCharacter() {
   eyeR.add(eyeRPupil);
   monkeyRoot.add(eyeR);
 
-  const hairGeom = new THREE.ConeGeometry(0.2, 0.45, 12);
-  hairGeom.rotateZ(-0.25);
-  hairGeom.rotateX(-0.1);
-  const hairMesh = new THREE.Mesh(hairGeom, matFur);
-  hairMesh.position.set(0.05, 1.18, 0.1);
-  monkeyRoot.add(hairMesh);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// --- CABELO 3D COM PROJEÇÃO COMPLETA DA IMAGEM ---
+  const hairGroup = new THREE.Group();
+
+  const hairTextureLoader = new THREE.TextureLoader();
+  const texturaCabelo = hairTextureLoader.load('img/cabelo1.jfif');
+  texturaCabelo.colorSpace = THREE.SRGBColorSpace;
+  texturaCabelo.wrapS = THREE.ClampToEdgeWrapping;
+  texturaCabelo.wrapT = THREE.ClampToEdgeWrapping;
+
+  const matFlatTop = new THREE.MeshStandardMaterial({
+    map: texturaCabelo,
+    bumpMap: texturaCabelo, // Dá relevo tátil real aos fios da própria imagem
+    bumpScale: 0.04,        // Intensidade calibrada para micro-sombras sem distorcer
+    roughness: 0.92,        // Tira o aspecto plástico/brilhante de borracha
+    metalness: 0.0,
+    color: new THREE.Color(0xffffff)
+  });
+
+  const hairRadiusTop = 0.64;
+  const hairRadiusBottom = 0.72;
+  const hairHeight = 0.95;
+  const hairGeom = new THREE.CylinderGeometry(hairRadiusTop, hairRadiusBottom, hairHeight, 48, 1, false);
+
+  const posAttr = hairGeom.attributes.position;
+  const uvAttr = hairGeom.attributes.uv;
+
+  const larguraTotal = hairRadiusBottom * 2; 
+  const alturaTotal = hairHeight;
+
+  // Proporções exatas configuradas por você para cabelo.png (561x209)
+  const uMin = 102 / 561;
+  const uMax = 417 / 561;
+  const vMin = 0.0;
+  const vMax = 1.0 - (21 / 209);
+
+  for (let i = 0; i < posAttr.count; i++) {
+    const px = posAttr.getX(i);
+    const py = posAttr.getY(i);
+
+    let normX = (px / larguraTotal) + 0.5;
+    let normY = (py / alturaTotal) + 0.5;
+
+    normX = Math.max(0.0, Math.min(1.0, normX));
+    normY = Math.max(0.0, Math.min(1.0, normY));
+
+    const u = uMin + normX * (uMax - uMin);
+    const v = vMin + normY * (vMax - vMin);
+
+    uvAttr.setXY(i, u, v);
+  }
+  uvAttr.needsUpdate = true;
+
+  hairGeom.scale(1.05, 1.0, 0.95);
+
+  const hairMesh = new THREE.Mesh(hairGeom, matFlatTop);
+  hairMesh.position.set(0, 1.08, 0.12);
+  hairMesh.castShadow = true;
+  hairMesh.receiveShadow = true;
+  hairGroup.add(hairMesh);
+
+  monkeyRoot.add(hairGroup);
 
   build3DGGlasses();
 
   monkeyRoot.position.set(0, 0.15, 0);
   scene.add(monkeyRoot);
+
+
+
+
+
+  
 }
 
 function setupLighting() {
@@ -413,3 +489,5 @@ export function onWindowResize() {
   camera.updateProjectionMatrix();
   renderer.setSize(width, height);
 }
+
+

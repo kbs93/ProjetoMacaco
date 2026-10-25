@@ -11,7 +11,7 @@ let filterMidLow = null;
 let filterPresence = null;
 let filterHigh = null;
 let compressorNode = null;
-let masterVoiceGain = null;
+export let masterVoiceGain = null;
 
 export const velocidadesAudio = [1.0, 0.75, 0.50, 1.25, 1.5];
 export let indiceVelAudio = 0;

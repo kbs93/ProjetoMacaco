@@ -8,8 +8,8 @@ import {
 import { 
   audioElement, audioCtx, analyserNode, formatarSegundos, 
   aplicarTaxaAudio, alternarVelocidadeAudio, setIndiceVozAtual, 
-  analisarAudioEspectro, initAudioPipeline 
-} from './audioManager.js';
+  analisarAudioEspectro, initAudioPipeline, masterVoiceGain 
+} from './audioManager.js'; 
 
 import { 
   speechBubble, speechText, captionScriptInput, captionCurrentLiveInput, 
@@ -584,5 +584,17 @@ pickrBalao.on('change', (color) => {
     } else {
       balao.classList.remove('balao-transparente');
     }
+  }
+});
+
+playerVolume?.addEventListener('input', (e) => {
+  const valor = parseFloat(e.target.value);
+
+  // O audioElement fica limitado a 1.0 para não dar erro nativo
+  audioElement.volume = Math.min(1.0, valor);
+
+  // O masterVoiceGain multiplica a onda digital até o valor total (ex: 2.5x)
+  if (masterVoiceGain && audioCtx) {
+    masterVoiceGain.gain.setTargetAtTime(valor, audioCtx.currentTime, 0.05);
   }
 });
