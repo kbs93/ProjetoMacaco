@@ -92,7 +92,7 @@ export function atualizarListaFrases() {
     .map(l => l.trim())
     .filter(l => l.length > 0);
 
-  const MAX_PALAVRAS_POR_BALAO = 7; // Quantidade ideal para 1 a 2 linhas
+  const MAX_PALAVRAS_POR_BALAO = 3; // Quantidade ideal para 1 a 2 linhas
   const frasesProcessadas = [];
 
   linhasBrutas.forEach(linha => {

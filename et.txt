@@ -1,0 +1,482 @@
+export let scene, camera, renderer, controls;
+export let monkeyRoot, glassesGroup, muzzleMesh;
+export let isTracking = true;
+export let glassesOn = true;
+export let mouseTarget = { x: 0, y: 0 };
+export let monkeyBasePos = { x: 0, y: 0.15, z: 0 };
+
+let muzzleCanvas, mCtx, muzzleTexture;
+const imagensBoca = {};
+let frameBocaAtual = '';
+
+let matAlienSkin, matAlienDark, matAntennaTip, matEyeAlien, matEyeGlint;
+let matGlassesFrame, matLensLeft, matLensRight;
+
+export function setTracking(val) { isTracking = val; }
+export function setGlassesOn(val) { 
+  glassesOn = val; 
+  if (glassesGroup) glassesGroup.visible = glassesOn;
+}
+
+export function getCSSColor(varName) {
+  return getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+}
+
+function getAlienSkinColor() {
+  return getCSSColor('--cor-pele-et') || '#6fa37b';
+}
+
+export function atualizarCoresDoCSS() {
+  const corPeleET = getAlienSkinColor();
+  if (matAlienSkin) matAlienSkin.color.set(corPeleET);
+  if (matAlienDark) matAlienDark.color.set(getCSSColor('--cor-detalhe-et') || '#4c7856');
+  if (matAntennaTip) matAntennaTip.color.set(getCSSColor('--cor-antena-et') || '#a3e635');
+  if (matGlassesFrame) matGlassesFrame.color.set(getCSSColor('--cor-oculos-armacao'));
+  if (matLensLeft) matLensLeft.color.set(getCSSColor('--cor-lente-esquerda'));
+  if (matLensRight) matLensRight.color.set(getCSSColor('--cor-lente-direita'));
+
+  // Atualiza também o fundo do canvas da boca para não dar diferença de cor
+  if (frameBocaAtual) {
+    const frameTemp = frameBocaAtual;
+    frameBocaAtual = '';
+    desenharBoca(frameTemp);
+  }
+
+  const corFundo = getCSSColor('--cor-fundo-tela');
+  if (scene && renderer) {
+    scene.background.set(corFundo);
+    renderer.setClearColor(new THREE.Color(corFundo), 1.0);
+  }
+}
+
+export function desenharBoca(nomeFrame) {
+  if (nomeFrame === frameBocaAtual) return;
+  if (!mCtx || !imagensBoca[nomeFrame] || !imagensBoca[nomeFrame].complete) return;
+
+  frameBocaAtual = nomeFrame;
+  const imgAtiva = imagensBoca[nomeFrame];
+  const corPeleET = getAlienSkinColor();
+
+  const larguraBoca = 320;
+  const alturaBoca = 190;
+  const posX = (1024 - larguraBoca) / 2;
+  const posY = 175;
+
+  // Preenche o fundo da textura com a cor exata do ET
+  mCtx.fillStyle = corPeleET;
+  mCtx.fillRect(0, 0, 1024, 512);
+
+  const tempCanvas = document.createElement('canvas');
+  tempCanvas.width = larguraBoca;
+  tempCanvas.height = alturaBoca;
+  const tCtx = tempCanvas.getContext('2d');
+
+  // 1. Recorta apenas a região dos lábios da imagem original (ignora os 38% superiores onde ficam as narinas do macaco)
+  const corteTopo = imgAtiva.naturalHeight * 0.38;
+  const alturaUtil = imgAtiva.naturalHeight - corteTopo;
+  tCtx.drawImage(
+    imgAtiva,
+    0, corteTopo, imgAtiva.naturalWidth, alturaUtil,
+    0, 0, larguraBoca, alturaBoca
+  );
+
+  // 2. Harmoniza o tom bege com a pele verde do ET mantendo as sombras dos lábios
+  tCtx.save();
+  tCtx.globalCompositeOperation = 'color';
+  tCtx.fillStyle = corPeleET;
+  tCtx.fillRect(0, 0, larguraBoca, alturaBoca);
+
+  tCtx.globalCompositeOperation = 'multiply';
+  tCtx.fillStyle = '#d8e8dc';
+  tCtx.fillRect(0, 0, larguraBoca, alturaBoca);
+  tCtx.restore();
+
+  // 3. Máscara elíptica suave nas bordas para sumir totalmente a emenda
+  tCtx.save();
+  tCtx.globalCompositeOperation = 'destination-in';
+
+  const gradiente = tCtx.createRadialGradient(
+    larguraBoca / 2, alturaBoca / 2, 25,
+    larguraBoca / 2, alturaBoca / 2, larguraBoca * 0.46
+  );
+  gradiente.addColorStop(0, 'rgba(0, 0, 0, 1)');
+  gradiente.addColorStop(0.68, 'rgba(0, 0, 0, 1)');
+  gradiente.addColorStop(0.95, 'rgba(0, 0, 0, 0)');
+
+  tCtx.fillStyle = gradiente;
+  tCtx.fillRect(0, 0, larguraBoca, alturaBoca);
+  tCtx.restore();
+
+  mCtx.drawImage(tempCanvas, posX, posY);
+
+  if (muzzleTexture) {
+    muzzleTexture.needsUpdate = true;
+  }
+}
+
+
+function build3DGGlasses() {
+  glassesGroup = new THREE.Group();
+
+  matGlassesFrame = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(getCSSColor('--cor-oculos-armacao') || '#2c2929'),
+    roughness: 0.25,
+    metalness: 0.02
+  });
+
+  matLensLeft = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(getCSSColor('--cor-lente-esquerda') || '#000000'),
+    transparent: false,
+    roughness: 0.1,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.08,
+    reflectivity: 0.5,
+    side: THREE.DoubleSide
+  });
+
+  matLensRight = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(getCSSColor('--cor-lente-direita') || '#040508'),
+    transparent: false,
+    roughness: 0.1,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.08,
+    reflectivity: 0.5,
+    side: THREE.DoubleSide
+  });
+
+  const lensW = 0.56;
+  const lensH = 0.40;
+  const borderThickness = 0.08;
+  const depth = 0.07;
+  const frameOuterW = lensW + borderThickness * 2;
+  const frameOuterH = lensH + borderThickness * 2;
+
+  function createEyeBox(lensMaterial, posX) {
+    const eyeBox = new THREE.Group();
+    eyeBox.position.set(posX, 0.20, 1.06);
+
+    const lensGeom = new THREE.PlaneGeometry(lensW, lensH);
+    const lensMesh = new THREE.Mesh(lensGeom, lensMaterial);
+    lensMesh.position.z = depth * 0.15;
+    eyeBox.add(lensMesh);
+
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(frameOuterW, borderThickness, depth), matGlassesFrame);
+    topBar.position.set(0, (lensH / 2) + (borderThickness / 2), 0);
+    eyeBox.add(topBar);
+
+    const btmBar = new THREE.Mesh(new THREE.BoxGeometry(frameOuterW, borderThickness, depth), matGlassesFrame);
+    btmBar.position.set(0, -((lensH / 2) + (borderThickness / 2)), 0);
+    eyeBox.add(btmBar);
+
+    const leftSide = new THREE.Mesh(new THREE.BoxGeometry(borderThickness, lensH, depth), matGlassesFrame);
+    leftSide.position.set(-((lensW / 2) + (borderThickness / 2)), 0, 0);
+    eyeBox.add(leftSide);
+
+    const rightSide = new THREE.Mesh(new THREE.BoxGeometry(borderThickness, lensH, depth), matGlassesFrame);
+    rightSide.position.set(((lensW / 2) + (borderThickness / 2)), 0, 0);
+    eyeBox.add(rightSide);
+
+    return eyeBox;
+  }
+
+  const leftEyeBox = createEyeBox(matLensLeft, -0.56);
+  const rightEyeBox = createEyeBox(matLensRight, 0.56);
+  glassesGroup.add(leftEyeBox, rightEyeBox);
+
+  const centerBridge = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.07, depth), matGlassesFrame);
+  centerBridge.position.set(0, 0.20, 1.06);
+  glassesGroup.add(centerBridge);
+
+  const hingeGeom = new THREE.BoxGeometry(0.08, 0.10, 0.10);
+  const sideHingeL = new THREE.Mesh(hingeGeom, matGlassesFrame);
+  sideHingeL.position.set(-0.88, 0.38, 1.04);
+  const sideHingeR = new THREE.Mesh(hingeGeom, matGlassesFrame);
+  sideHingeR.position.set(0.88, 0.38, 1.04);
+  glassesGroup.add(sideHingeL, sideHingeR);
+
+  const armGeomSettings = { steps: 48, tubeRadius: 0.032, radialSegments: 12, closed: false };
+
+  // Hastes ajustadas ao contorno do crânio do ET
+  const leftArmCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.82, 0.38, 1.02),
+    new THREE.Vector3(-0.98, 0.45, 0.55),
+    new THREE.Vector3(-1.05, 0.50, 0.08),
+    new THREE.Vector3(-0.98, 0.46, -0.35)
+  ]);
+  const leftArmMesh = new THREE.Mesh(
+    new THREE.TubeGeometry(leftArmCurve, armGeomSettings.steps, armGeomSettings.tubeRadius, armGeomSettings.radialSegments, false),
+    matGlassesFrame
+  );
+
+  const rightArmCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.82, 0.38, 1.02),
+    new THREE.Vector3(0.98, 0.45, 0.55),
+    new THREE.Vector3(1.05, 0.50, 0.08),
+    new THREE.Vector3(0.98, 0.46, -0.35)
+  ]);
+  const rightArmMesh = new THREE.Mesh(
+    new THREE.TubeGeometry(rightArmCurve, armGeomSettings.steps, armGeomSettings.tubeRadius, armGeomSettings.radialSegments, false),
+    matGlassesFrame
+  );
+
+  glassesGroup.add(leftArmMesh, rightArmMesh);
+  glassesGroup.rotation.x = -0.04;
+  glassesGroup.position.set(0, -0.02, 0.04);
+
+  monkeyRoot.add(glassesGroup);
+}
+
+function createETCharacter() {
+  monkeyRoot = new THREE.Group();
+
+  matAlienSkin = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(getAlienSkinColor()),
+    roughness: 0.55,
+    metalness: 0.04
+  });
+
+  matAlienDark = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(getCSSColor('--cor-detalhe-et') || '#4c7856'),
+    roughness: 0.65,
+    metalness: 0.04
+  });
+
+  matAntennaTip = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(getCSSColor('--cor-antena-et') || '#a3e635'),
+    emissive: new THREE.Color('#4d7c0f'),
+    emissiveIntensity: 0.45,
+    roughness: 0.3
+  });
+
+  // 1. CRÂNIO DE ET (topo largo e arredondado, queixo mais fino e alongado)
+  const headGeom = new THREE.SphereGeometry(1.06, 48, 48);
+  const hPos = headGeom.attributes.position;
+  for (let i = 0; i < hPos.count; i++) {
+    let x = hPos.getX(i);
+    let y = hPos.getY(i);
+    let z = hPos.getZ(i);
+
+    if (y > 0) {
+      // Alarga a parte superior do crânio (cabeça clássica de ET)
+      const fatorTopo = Math.sin((y / 1.06) * (Math.PI * 0.65));
+      x *= 1.0 + fatorTopo * 0.14;
+      z *= 1.0 + fatorTopo * 0.08;
+      y *= 1.14;
+    } else {
+      // Afina suavemente a parte inferior formando o queixo do ET
+      const fatorQueixo = Math.abs(y) / 1.06;
+      x *= 1.0 - fatorQueixo * 0.34;
+      z *= 1.0 - fatorQueixo * 0.22;
+      y *= 1.08;
+    }
+
+    hPos.setXYZ(i, x, y, z);
+  }
+  headGeom.computeVertexNormals();
+  headGeom.scale(0.98, 1.0, 0.92);
+
+  const headMesh = new THREE.Mesh(headGeom, matAlienSkin);
+  headMesh.position.set(0, 0.04, 0);
+  headMesh.castShadow = false;
+  headMesh.receiveShadow = false;
+  monkeyRoot.add(headMesh);
+
+  // 2. ARCADAS SUPERCILIARES SUTIS (sem cabelo/sobrancelha peluda)
+  const browCurveL = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.62, 0.38, 0.72),
+    new THREE.Vector3(-0.36, 0.46, 0.88),
+    new THREE.Vector3(-0.14, 0.36, 0.94)
+  ]);
+  const browMeshL = new THREE.Mesh(new THREE.TubeGeometry(browCurveL, 20, 0.045, 10, false), matAlienDark);
+
+  const browCurveR = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.62, 0.38, 0.72),
+    new THREE.Vector3(0.36, 0.46, 0.88),
+    new THREE.Vector3(0.14, 0.36, 0.94)
+  ]);
+  const browMeshR = new THREE.Mesh(new THREE.TubeGeometry(browCurveR, 20, 0.045, 10, false), matAlienDark);
+  monkeyRoot.add(browMeshL, browMeshR);
+
+  // 3. PEQUENAS FENDAS NASAIS DE ET
+  const nostrilGeom = new THREE.SphereGeometry(0.032, 12, 12);
+  nostrilGeom.scale(0.65, 1.4, 0.5);
+  const nostrilL = new THREE.Mesh(nostrilGeom, matAlienDark);
+  nostrilL.position.set(-0.07, -0.14, 0.94);
+  nostrilL.rotation.z = 0.25;
+
+  const nostrilR = new THREE.Mesh(nostrilGeom, matAlienDark);
+  nostrilR.position.set(0.07, -0.14, 0.94);
+  nostrilR.rotation.z = -0.25;
+  monkeyRoot.add(nostrilL, nostrilR);
+
+  // 4. BOCA SINCRONIZADA (reaproveita 100% suas imagens boca5..boca11)
+  muzzleCanvas = document.createElement('canvas');
+  muzzleCanvas.width = 1024;
+  muzzleCanvas.height = 512;
+  mCtx = muzzleCanvas.getContext('2d');
+
+  mCtx.fillStyle = getAlienSkinColor();
+  mCtx.fillRect(0, 0, 1024, 512);
+
+  muzzleTexture = new THREE.CanvasTexture(muzzleCanvas);
+
+  const listaArquivos = {
+    repouso: 'img/boca6.png',
+    consoante: 'img/boca9.png',
+    dentesLeve: 'img/boca10.png',
+    dentes: 'img/boca5.png',
+    bicoOU: 'img/boca11.png',
+    abertaMedia: 'img/boca7.png',
+    abertaGrande: 'img/boca8.png'
+  };
+
+  for (const [chave, path] of Object.entries(listaArquivos)) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.src = path;
+    img.onload = () => {
+      if (chave === 'repouso') desenharBoca('repouso');
+    };
+    imagensBoca[chave] = img;
+  }
+
+  const muzzleCustomMat = new THREE.MeshStandardMaterial({
+    map: muzzleTexture,
+    roughness: 0.55,
+    metalness: 0.04
+  });
+
+  // Malha da boca mais plana para acompanhar o queixo fino do ET
+  const muzzleGeom = new THREE.SphereGeometry(0.58, 32, 28);
+  muzzleGeom.rotateY(-Math.PI / 2);
+
+  muzzleMesh = new THREE.Mesh(muzzleGeom, muzzleCustomMat);
+  muzzleMesh.scale.set(0.95, 0.85, 0.72);
+  muzzleMesh.position.set(0, -0.44, 0.56);
+  monkeyRoot.add(muzzleMesh);
+
+  // 5. OLHOS GRANDES E AMENDOADOS DE ET
+  matEyeAlien = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#06080a'),
+    roughness: 0.06,
+    metalness: 0.1,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04
+  });
+
+  matEyeGlint = new THREE.MeshBasicMaterial({
+    color: new THREE.Color('#ffffff')
+  });
+
+  const alienEyeGeom = new THREE.SphereGeometry(0.27, 28, 28);
+  alienEyeGeom.scale(0.86, 1.22, 0.62);
+
+  const glintGeom = new THREE.SphereGeometry(0.038, 12, 12);
+
+  const eyeL = new THREE.Group();
+  eyeL.position.set(-0.40, 0.16, 0.82);
+  eyeL.rotation.set(-0.08, -0.26, -0.28); // Inclinação amendoada clássica
+  eyeL.add(new THREE.Mesh(alienEyeGeom, matEyeAlien));
+  const glintL = new THREE.Mesh(glintGeom, matEyeGlint);
+  glintL.position.set(-0.06, 0.11, 0.15);
+  eyeL.add(glintL);
+  monkeyRoot.add(eyeL);
+
+  const eyeR = new THREE.Group();
+  eyeR.position.set(0.40, 0.16, 0.82);
+  eyeR.rotation.set(-0.08, 0.26, 0.28);
+  eyeR.add(new THREE.Mesh(alienEyeGeom, matEyeAlien));
+  const glintR = new THREE.Mesh(glintGeom, matEyeGlint);
+  glintR.position.set(-0.06, 0.11, 0.15);
+  eyeR.add(glintR);
+  monkeyRoot.add(eyeR);
+
+  // 6. ANTENAS DO ET NO TOPO DA CABEÇA
+  function criarAntena(lado) {
+    const antenaGroup = new THREE.Group();
+    const curva = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(lado * 0.28, 1.05, 0.02),
+      new THREE.Vector3(lado * 0.42, 1.38, 0.05),
+      new THREE.Vector3(lado * 0.54, 1.62, 0.10)
+    ]);
+    const hasteMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(curva, 20, 0.032, 10, false),
+      matAlienDark
+    );
+    const pontaMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.085, 18, 18),
+      matAntennaTip
+    );
+    pontaMesh.position.set(lado * 0.54, 1.62, 0.10);
+
+    antenaGroup.add(hasteMesh, pontaMesh);
+    return antenaGroup;
+  }
+
+  monkeyRoot.add(criarAntena(-1), criarAntena(1));
+
+  // Óculos 3D (começa oculto para destacar os olhos grandes do ET, mas o botão "Tirar/Colocar Óculos" funciona normalmente)
+  build3DGGlasses();
+  glassesOn = false;
+  glassesGroup.visible = false;
+
+  monkeyRoot.position.set(0, 0.15, 0);
+  scene.add(monkeyRoot);
+}
+
+function setupLighting() {
+  const ambientLight = new THREE.AmbientLight(0xf2fff5, 0.9);
+  scene.add(ambientLight);
+
+  const keyLight = new THREE.DirectionalLight(0xffffff, 1.5);
+  keyLight.position.set(4.5, 6, 4.5);
+  scene.add(keyLight);
+
+  const fillLight = new THREE.PointLight(0x8bc34a, 0.55, 15);
+  fillLight.position.set(-4.5, 2.5, 2.5);
+  scene.add(fillLight);
+
+  const rimLight = new THREE.DirectionalLight(0xd9f99d, 1.0);
+  rimLight.position.set(0, 3, -4.5);
+  scene.add(rimLight);
+}
+
+export function initScene() {
+  const container = document.getElementById('canvas-container');
+  scene = new THREE.Scene();
+  const corFundoInicial = getCSSColor('--cor-fundo-tela') || '#19f105';
+  scene.background = new THREE.Color(corFundoInicial);
+
+  const aspect = container.clientWidth / container.clientHeight;
+  camera = new THREE.PerspectiveCamera(46, aspect, 0.1, 100);
+  camera.position.set(0, 0.15, 3.8);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+  renderer.setClearColor(new THREE.Color(corFundoInicial), 1.0);
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = false;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  container.appendChild(renderer.domElement);
+
+  controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.05;
+  controls.minDistance = 2.0;
+  controls.maxDistance = 20.0;
+  controls.maxPolarAngle = Math.PI * 0.85;
+  controls.target.set(0, 0.15, 0);
+
+  setupLighting();
+  createETCharacter();
+}
+
+export function onWindowResize() {
+  const container = document.getElementById('canvas-container');
+  const width = container.clientWidth;
+  const height = container.clientHeight;
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+  renderer.setSize(width, height);
+}

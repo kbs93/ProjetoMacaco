@@ -3,7 +3,7 @@ import {
   monkeyRoot, muzzleMesh, isTracking, setTracking, 
   glassesOn, setGlassesOn, mouseTarget, monkeyBasePos, 
   desenharBoca, atualizarCoresDoCSS, onWindowResize 
-} from './personagem.js';
+} from './emo/alegre.js';
 
 import { 
   audioElement, audioCtx, analyserNode, formatarSegundos, 

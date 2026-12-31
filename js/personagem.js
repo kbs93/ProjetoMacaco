@@ -11,6 +11,7 @@ let frameBocaAtual = '';
 
 let matFur, matSkin, matInnerEar, matEyeWhite, matPupil;
 let matGlassesFrame, matLensLeft, matLensRight;
+let matHairMain, matHairHighlight;
 
 export function setTracking(val) { isTracking = val; }
 export function setGlassesOn(val) { 
@@ -31,6 +32,8 @@ export function atualizarCoresDoCSS() {
   if (matGlassesFrame) matGlassesFrame.color.set(getCSSColor('--cor-oculos-armacao'));
   if (matLensLeft) matLensLeft.color.set(getCSSColor('--cor-lente-esquerda'));
   if (matLensRight) matLensRight.color.set(getCSSColor('--cor-lente-direita'));
+if (matHairMain) matHairMain.color.set(getCSSColor('--cor-cabelo-principal') || '#4a2813');
+  if (matHairHighlight) matHairHighlight.color.set(getCSSColor('--cor-cabelo-mecha') || '#5e351c');
 
   const corFundo = getCSSColor('--cor-fundo-tela');
   if (scene && renderer) {
@@ -341,91 +344,146 @@ function createMonkeyCharacter() {
 
 
 
+  
 
-
-
-
-
-
-
-
-
-
-
-
-
-// --- CABELO 3D COM PROJEÇÃO COMPLETA DA IMAGEM ---
+  // --- TOPETE 3D ESTILIZADO / ARREPIADO ---
+ // --- TUFO DE CABELO ESTILIZADO (LEQUE DE 5 MECHAS CURVAS) ---
+// --- TUFO DE CABELO (SEM SOMBRA, MESMA COR DA PELAGEM, APENAS NO TOPO) ---
   const hairGroup = new THREE.Group();
 
-  const hairTextureLoader = new THREE.TextureLoader();
-  const texturaCabelo = hairTextureLoader.load('img/cabelo1.jfif');
-  texturaCabelo.colorSpace = THREE.SRGBColorSpace;
-  texturaCabelo.wrapS = THREE.ClampToEdgeWrapping;
-  texturaCabelo.wrapT = THREE.ClampToEdgeWrapping;
+  function criarMechaLimpa(pontos, raioBase, raioMeio) {
+    const curva = new THREE.CatmullRomCurve3(pontos);
+    const segsTubular = 36;
+    const segsRadial = 18;
+    const geom = new THREE.TubeGeometry(curva, segsTubular, 1, segsRadial, false);
+    const pos = geom.attributes.position;
+    const vTemp = new THREE.Vector3();
 
-  const matFlatTop = new THREE.MeshStandardMaterial({
-    map: texturaCabelo,
-    bumpMap: texturaCabelo, // Dá relevo tátil real aos fios da própria imagem
-    bumpScale: 0.04,        // Intensidade calibrada para micro-sombras sem distorcer
-    roughness: 0.92,        // Tira o aspecto plástico/brilhante de borracha
-    metalness: 0.0,
-    color: new THREE.Color(0xffffff)
+    for (let i = 0; i <= segsTubular; i++) {
+      const t = i / segsTubular;
+      const centro = curva.getPointAt(t);
+
+      const afilamento = Math.pow(1 - t, 1.45);
+      const bojo = Math.sin(t * Math.PI) * raioMeio;
+      const raioAtual = Math.max(0.002, (raioBase * afilamento) + bojo);
+
+      for (let j = 0; j <= segsRadial; j++) {
+        const idx = i * (segsRadial + 1) + j;
+        vTemp.fromBufferAttribute(pos, idx).sub(centro);
+        vTemp.x *= raioAtual * 0.85;
+        vTemp.y *= raioAtual * 1.05;
+        vTemp.z *= raioAtual * 1.05;
+        vTemp.add(centro);
+        pos.setXYZ(idx, vTemp.x, vTemp.y, vTemp.z);
+      }
+    }
+
+    geom.computeVertexNormals();
+    const mesh = new THREE.Mesh(geom, matFur);
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    return mesh;
+  }
+
+
+// Raízes embutidas exclusivamente no topo marrom da cabeça (7 mechas equilibradas)
+// Raízes embutidas no topo marrom: 5 mechas centrais + 2 mechas na lateral direita (área marcada)
+  const mechasTopo = [
+    // 1. Ponta frontal menor (centro-frente)
+    {
+      pts: [
+        new THREE.Vector3(-0.02, 0.86, 0.34),
+        new THREE.Vector3(-0.10, 1.04, 0.44),
+        new THREE.Vector3(-0.24, 1.15, 0.50),
+        new THREE.Vector3(-0.36, 1.18, 0.54)
+      ],
+      rBase: 0.14,
+      rMeio: 0.02
+    },
+    // 2. Segunda ponta frontal média
+    {
+      pts: [
+        new THREE.Vector3(0.00, 0.88, 0.26),
+        new THREE.Vector3(-0.08, 1.14, 0.34),
+        new THREE.Vector3(-0.22, 1.32, 0.42),
+        new THREE.Vector3(-0.34, 1.38, 0.46)
+      ],
+      rBase: 0.18,
+      rMeio: 0.03
+    },
+    // 3. Mecha central principal (reduzida e mais proporcional)
+    {
+      pts: [
+        new THREE.Vector3(0.02, 0.88, 0.14),
+        new THREE.Vector3(0.01, 1.18, 0.20),
+        new THREE.Vector3(-0.11, 1.38, 0.27),
+        new THREE.Vector3(-0.27, 1.41, 0.32),
+        new THREE.Vector3(-0.37, 1.36, 0.35)
+      ],
+      rBase: 0.21,
+      rMeio: 0.03
+    },
+    // 4. Quarta ponta alta
+    {
+      pts: [
+        new THREE.Vector3(0.04, 0.88, 0.02),
+        new THREE.Vector3(0.10, 1.22, 0.04),
+        new THREE.Vector3(0.12, 1.52, 0.06)
+      ],
+      rBase: 0.20,
+      rMeio: 0.03
+    },
+    // 5. Quinta ponta traseira
+    {
+      pts: [
+        new THREE.Vector3(0.06, 0.88, -0.10),
+        new THREE.Vector3(0.18, 1.14, -0.14),
+        new THREE.Vector3(0.30, 1.30, -0.20)
+      ],
+      rBase: 0.16,
+      rMeio: 0.02
+    },
+
+    // --- 2 MECHAS NOVAS NA LATERAL DIREITA (ÁREA MARCADA EM VERMELHO) ---
+    // 6. Mecha lateral direita frontal (dá largura ao tufo na área marcada)
+    {
+      pts: [
+        new THREE.Vector3(0.16, 0.85, 0.24),
+        new THREE.Vector3(0.14, 1.08, 0.32),
+        new THREE.Vector3(0.04, 1.25, 0.39),
+        new THREE.Vector3(-0.08, 1.30, 0.43)
+      ],
+      rBase: 0.17,
+      rMeio: 0.025
+    },
+    // 7. Mecha lateral direita média-traseira (preenche a parte de trás da linha vermelha)
+    {
+      pts: [
+        new THREE.Vector3(0.20, 0.85, 0.06),
+        new THREE.Vector3(0.26, 1.12, 0.09),
+        new THREE.Vector3(0.24, 1.32, 0.12)
+      ],
+      rBase: 0.17,
+      rMeio: 0.025
+    }
+  ];
+
+
+
+
+
+  mechasTopo.forEach((m) => {
+    hairGroup.add(criarMechaLimpa(m.pts, m.rBase, m.rMeio));
   });
 
-  const hairRadiusTop = 0.64;
-  const hairRadiusBottom = 0.72;
-  const hairHeight = 0.95;
-  const hairGeom = new THREE.CylinderGeometry(hairRadiusTop, hairRadiusBottom, hairHeight, 48, 1, false);
-
-  const posAttr = hairGeom.attributes.position;
-  const uvAttr = hairGeom.attributes.uv;
-
-  const larguraTotal = hairRadiusBottom * 2; 
-  const alturaTotal = hairHeight;
-
-  // Proporções exatas configuradas por você para cabelo.png (561x209)
-  const uMin = 102 / 561;
-  const uMax = 417 / 561;
-  const vMin = 0.0;
-  const vMax = 1.0 - (21 / 209);
-
-  for (let i = 0; i < posAttr.count; i++) {
-    const px = posAttr.getX(i);
-    const py = posAttr.getY(i);
-
-    let normX = (px / larguraTotal) + 0.5;
-    let normY = (py / alturaTotal) + 0.5;
-
-    normX = Math.max(0.0, Math.min(1.0, normX));
-    normY = Math.max(0.0, Math.min(1.0, normY));
-
-    const u = uMin + normX * (uMax - uMin);
-    const v = vMin + normY * (vMax - vMin);
-
-    uvAttr.setXY(i, u, v);
-  }
-  uvAttr.needsUpdate = true;
-
-  hairGeom.scale(1.05, 1.0, 0.95);
-
-  const hairMesh = new THREE.Mesh(hairGeom, matFlatTop);
-  hairMesh.position.set(0, 1.08, 0.12);
-  hairMesh.castShadow = true;
-  hairMesh.receiveShadow = true;
-  hairGroup.add(hairMesh);
-
+  hairGroup.position.set(0.0, 0.0, 0.02);
+  hairGroup.rotation.set(0.04, -0.15, 0);
   monkeyRoot.add(hairGroup);
 
   build3DGGlasses();
 
   monkeyRoot.position.set(0, 0.15, 0);
   scene.add(monkeyRoot);
-
-
-
-
-
-  
 }
 
 function setupLighting() {

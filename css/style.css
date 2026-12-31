@@ -1,20 +1,45 @@
 :root {
   --cor-fundo-tela: #19f105;
   /* --cor-pelagem: #3b2216; VERDADEIRA*/
-  --cor-pelagem: #000000;
+  --cor-pelagem:  #30190a;
   --cor-pele: #b6774b;
   --cor-orelha-interna: #a46348;
   --cor-olhos: #fdfdfd;
   --cor-pupila: #0a0a0a;
-  --cor-oculos-armacao: #ffffff;
-  --cor-lente-esquerda: #df071a;
-  --cor-lente-direita: #0548e6;
+  --cor-oculos-armacao: #2c2929;
+  /*lente dos oculos   --cor-lente-esquerda: #df071a;
+  --cor-lente-direita: #0548e6;*/
+  --cor-lente-esquerda: #000000;
+  --cor-lente-direita: #040508;
   --cor-fundo-balao: #ffffff;
   --cor-texto-balao: #111827;
   --cor-borda-balao: #7c7a7a;
   --cor-destaque-palavra: #fef08a;
   --cor-texto-destaque: #0f172a;
+--cor-cabelo-principal: #4a2813;
+  --cor-cabelo-mecha: #5e351c;
+
+  /*ESSAS CORES SAO DO ET*/
+--cor-pele-et:#6fa37b;
+--cor-detalhe-et:#4c7856;
+--cor-antena-et:#08e463;
+--cor-pele-et: #3b7a39;
+
+/* CORES DA ELFA */
+  --cor-pele-elfo: #dcc3ae;
+  --cor-orelha-interna-elfo: #c49b87;
+  --cor-cabelo-elfo: #dde1e7;
+  --cor-cabelo-mecha-elfo: #f4f6f9;
+  --cor-coroa-folhas-elfo: #3f6236;
+  --cor-argola-elfo: #d4af37;
+  --cor-sobrancelha-elfo: #7c6f63;
+  --cor-iris-elfo: #10b981;
+  --cor-iris-borda-elfo: #064e3b;
+  --cor-esclera-elfo: #f8fafc;
+  --cor-labios-elfo: #c4736c;
 }
+
+
 
 body, html {
   margin: 0;
