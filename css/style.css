@@ -176,3 +176,295 @@ input[type="range"]::-moz-range-thumb {
 }
 
 
+
+/* ===== PAINEL ÚNICO: DE CIMA ATÉ EMBAIXO, SEM ESPAÇO NO MEIO ===== */
+#studio-panel {
+  position: fixed;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  height: 100vh;
+  z-index: 25;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+#studio-tabs,
+#studio-drawer {
+  pointer-events: auto;
+}
+
+/* Barra lateral fina (colada na borda esquerda e na gaveta) */
+#studio-tabs {
+  width: 68px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 6px;
+  margin: 0;
+  background: #0f172a;
+  border: none;
+  border-right: 1px solid #1e293b;
+  border-radius: 0;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.studio-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 4px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #94a3b8;
+  background: transparent;
+  border: none;
+  border-left: 3px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.studio-tab .tab-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.studio-tab .tab-label {
+  font-size: 10px;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.studio-tab:hover {
+  color: #e2e8f0;
+  background: #1e293b;
+}
+
+.studio-tab.active {
+  color: #22d3ee;
+  border-left-color: #22d3ee;
+  background: #020617;
+}
+
+/* Gaveta lateral colada na barra (sem espaço e de cima até embaixo) */
+#studio-drawer {
+  width: 288px;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  background: #020617;
+  border: none;
+  border-right: 1px solid #06b6d4;
+  border-radius: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  box-shadow: 8px 0 24px #000000;
+}
+
+#studio-drawer.drawer-closed {
+  display: none;
+}
+
+#studio-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: #0f172a;
+  border-bottom: 1px solid #1e293b;
+  flex-shrink: 0;
+}
+
+#studio-drawer-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+#studio-drawer-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: #e2e8f0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+
+#studio-drawer-close:hover {
+  background: #334155;
+}
+
+#studio-tabs-content {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.tab-pane {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  box-sizing: border-box;
+}
+
+.tab-pane.active {
+  display: flex;
+}
+
+/* Elementos exclusivos do mobile ficam ocultos no desktop */
+#mobile-panel-toggle,
+#mobile-sheet-handle {
+  display: none;
+}
+
+/* ===== MODO MOBILE (BOTTOM SHEET EMBAIXO, PERSONAGEM LIVRE EM CIMA) ===== */
+@media (max-width: 768px) {
+  #mobile-panel-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    z-index: 40;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    font-size: 24px;
+    color: #f8fafc;
+    background: #0f172a;
+    border: 1px solid #22d3ee;
+    border-radius: 10px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px #000000;
+  }
+
+  #studio-panel {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    height: 48vh;
+    flex-direction: column;
+    background: #020617;
+    border-top: 2px solid #06b6d4;
+    border-radius: 18px 18px 0 0;
+    z-index: 50;
+    overflow: hidden;
+    transform: translateY(105%);
+    transition: transform 0.25s ease;
+    pointer-events: auto;
+  }
+
+  #studio-panel.mobile-open {
+    transform: translateY(0);
+  }
+
+  /* As 3 abas ficam em linha no topo da gaveta inferior */
+  #studio-tabs {
+    width: 100%;
+    height: auto;
+    flex-direction: row;
+    justify-content: space-around;
+    padding: 6px;
+    border: none;
+    border-bottom: 1px solid #1e293b;
+    background: #0f172a;
+    flex-shrink: 0;
+  }
+
+  .studio-tab {
+    flex: 1;
+    flex-direction: row;
+    gap: 6px;
+    padding: 8px 4px;
+    border-left: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 6px;
+  }
+
+  .studio-tab.active {
+    border-left-color: transparent;
+    border-bottom-color: #22d3ee;
+  }
+
+  #studio-drawer {
+    width: 100%;
+    height: auto;
+    flex: 1;
+    min-height: 0;
+    border: none;
+    box-shadow: none;
+  }
+/* ESCONDE A BARRA "Roteiro" + ÍCONE NO MOBILE */
+  #studio-drawer-header {
+    display: none;
+  }
+
+  /* MOSTRA "EDIÇÃO" + BOTÃO X NO TOPO DO BOTTOM SHEET */
+  #mobile-sheet-handle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: #0f172a;
+    border-bottom: 1px solid #1e293b;
+    flex-shrink: 0;
+  }
+
+  .mobile-sheet-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #f8fafc;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    text-align: center;
+  }
+
+  #mobile-close-panel {
+    position: static;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    font-size: 14px;
+    color: #f8fafc;
+    background: #1e293b;
+    border: 1px solid #334155;          
+    border-radius: 8px;
+    cursor: pointer;
+  }
+#speech-bubble {
+    left: 50%;
+    top: 14%;
+    margin-left: -100px;
+    min-width: 160px;
+    max-width: 85vw;
+    touch-action: none;
+  }
+}

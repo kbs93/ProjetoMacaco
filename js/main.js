@@ -75,10 +75,14 @@ function tornarElementoArrastavel(elemento) {
   let posInicialX = 0, posInicialY = 0, mouseX = 0, mouseY = 0;
 
   elemento.style.cursor = 'grab';
+const iniciarArrasto = (e) => {
+    // Nunca permite arrastar o painel no modo mobile
+    if (window.innerWidth <= 768) return;
 
-  const iniciarArrasto = (e) => {
-    const tag = e.target.tagName;
-    if (['INPUT', 'BUTTON', 'SELECT', 'TEXTAREA'].includes(tag)) return;
+    // Ignora cliques em botões, inputs ou ícones dentro de botões (ex: ícone X)
+    if (e.target.closest('INPUT, BUTTON, SELECT, TEXTAREA, LABEL, A')) return;
+
+    e.preventDefault();
 
     e.preventDefault();
     mouseX = e.clientX || (e.touches && e.touches[0].clientX);
@@ -123,17 +127,24 @@ function tornarElementoArrastavel(elemento) {
 }
 
 function setupEventListeners() {
-  window.addEventListener('resize', onWindowResize, false);
+ window.addEventListener('resize', () => {
+    onWindowResize();
+    // Se trocar de desktop para mobile sem atualizar a tela, traz o balão de volta para a área visível
+    if (window.innerWidth <= 768) {
+      const rect = speechBubble.getBoundingClientRect();
+      if (rect.right > window.innerWidth || rect.left < 0 || rect.top < 0 || rect.bottom > window.innerHeight) {
+        speechBubble.style.left = '50%';
+        speechBubble.style.top = '14%';
+      }
+    }
+  }, false);
   
   window.addEventListener('pointerdown', (event) => {
-    if (
-      event.target.closest('footer') || 
-      event.target.closest('#audio-player-bar') || 
-      event.target.closest('#speech-bubble') ||
-      event.target.closest('#subtitle-control-panel') ||
-      event.target.closest('#script-side-panel')
+  if (
+      event.target.closest('#studio-panel') ||
+      event.target.closest('#mobile-panel-toggle') ||
+      event.target.closest('#speech-bubble')
     ) return;
-
     const container = document.getElementById('canvas-container');
     const rect = container.getBoundingClientRect();
     const xRelativo = event.clientX - rect.left;
@@ -371,29 +382,41 @@ capHighlightColor.addEventListener('input', (e) => {
     autoFitTextoNoBalao();
   });
 
-  let isDraggingBubble = false;
+let isDraggingBubble = false;
   let startX = 0, startY = 0, initialLeft = 0, initialTop = 0;
 
-  speechBubble.addEventListener('mousedown', (e) => {
+  speechBubble.style.touchAction = 'none';
+
+speechBubble.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
     isDraggingBubble = true;
     startX = e.clientX;
     startY = e.clientY;
     const rect = speechBubble.getBoundingClientRect();
     initialLeft = rect.left;
     initialTop = rect.top;
+    speechBubble.style.marginLeft = '0px';
+    speechBubble.style.left = `${initialLeft}px`;
+    speechBubble.style.top = `${initialTop}px`;
     speechBubble.style.cursor = 'grabbing';
+    speechBubble.setPointerCapture(e.pointerId);
   });
 
-  window.addEventListener('mousemove', (e) => {
+  window.addEventListener('pointermove', (e) => {
     if (!isDraggingBubble) return;
+    e.preventDefault();
     speechBubble.style.left = `${initialLeft + (e.clientX - startX)}px`;
     speechBubble.style.top = `${initialTop + (e.clientY - startY)}px`;
-  });
+  }, { passive: false });
 
-  window.addEventListener('mouseup', () => {
+  const pararArrastoBalao = () => {
+    if (!isDraggingBubble) return;
     isDraggingBubble = false;
     speechBubble.style.cursor = 'grab';
-  });
+  };
+
+  window.addEventListener('pointerup', pararArrastoBalao);
+  window.addEventListener('pointercancel', pararArrastoBalao);
 
   const bubbleScale = document.getElementById('bubble-scale');
   const bubbleScaleVal = document.getElementById('bubble-scale-val');
@@ -404,51 +427,150 @@ capHighlightColor.addEventListener('input', (e) => {
     bubbleScaleVal.textContent = `${escala.toFixed(2)}x`;
   });
 
-  tornarElementoArrastavel(document.getElementById('subtitle-control-panel'));
-  tornarElementoArrastavel(document.getElementById('script-side-panel'));
-  tornarElementoArrastavel(document.getElementById('audio-player-bar'));
-  tornarElementoArrastavel(document.querySelector('footer'));
+// Arrasta o painel unificado inteiro no desktop
+  if (window.innerWidth > 768) {
+    tornarElementoArrastavel(document.getElementById('studio-panel'));
+  }
 
-  window.addEventListener('mousedown', (e) => {
-    if (
-      e.target.closest('footer') ||
-      e.target.closest('#audio-player-bar') ||
-      e.target.closest('#speech-bubble') ||
-      e.target.closest('#subtitle-control-panel') ||
-      e.target.closest('#script-side-panel')
-    ) return;
+// Barra lateral + gaveta (estilo Clipchamp)
+  const tabButtons = document.querySelectorAll('.studio-tab');
+  const tabPanes = document.querySelectorAll('.tab-pane');
+  const studioDrawer = document.getElementById('studio-drawer');
+  const drawerTitle = document.getElementById('studio-drawer-title');
+  const drawerCloseBtn = document.getElementById('studio-drawer-close');
 
-    if (e.button === 2 || (e.button === 0 && e.shiftKey)) {
-      isDraggingMonkey = true;
-      prevMouseMonkey.x = e.clientX;
-      prevMouseMonkey.y = e.clientY;
-      if (controls) controls.enabled = false;
-    }
+  const titulosAbas = {
+    'tab-roteiro': 'Roteiro',
+    'tab-estilo': 'Estilo',
+    'tab-cena': 'Audio'
+  };
+
+  tabButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.dataset.tab;
+      const jaEstavaAtiva = btn.classList.contains('active');
+      const gavetaAberta = studioDrawer && !studioDrawer.classList.contains('drawer-closed');
+
+      // Se clicar na mesma aba já aberta no desktop, recolhe a gaveta
+      if (jaEstavaAtiva && gavetaAberta && window.innerWidth > 768) {
+        studioDrawer.classList.add('drawer-closed');
+        btn.classList.remove('active');
+        return;
+      }
+
+      if (studioDrawer) studioDrawer.classList.remove('drawer-closed');
+      if (drawerTitle && titulosAbas[targetId]) {
+        drawerTitle.textContent = titulosAbas[targetId];
+      }
+
+      tabButtons.forEach((b) => b.classList.toggle('active', b === btn));
+      tabPanes.forEach((p) => p.classList.toggle('active', p.dataset.tabContent === targetId));
+    });
   });
 
-  window.addEventListener('mousemove', (e) => {
+  if (drawerCloseBtn && studioDrawer) {
+    drawerCloseBtn.addEventListener('click', () => {
+      studioDrawer.classList.add('drawer-closed');
+      tabButtons.forEach((b) => b.classList.remove('active'));
+    });
+  }
+
+  // Abrir / fechar Bottom Sheet no mobile
+  const studioPanel = document.getElementById('studio-panel');
+  const mobileToggleBtn = document.getElementById('mobile-panel-toggle');
+  const mobileCloseBtn = document.getElementById('mobile-close-panel');
+
+  if (mobileToggleBtn && studioPanel) {
+    mobileToggleBtn.addEventListener('click', () => {
+      studioPanel.classList.add('mobile-open');
+      mobileToggleBtn.style.display = 'none';
+    });
+  }
+  if (mobileCloseBtn && studioPanel && mobileToggleBtn) {
+    mobileCloseBtn.addEventListener('click', () => {
+      studioPanel.classList.remove('mobile-open');
+      mobileToggleBtn.style.display = 'flex';
+    });
+  }
+
+
+const canvasContainer = document.getElementById('canvas-container');
+  if (canvasContainer) {
+    canvasContainer.style.cursor = 'grab';
+    canvasContainer.style.touchAction = 'none';
+  }
+
+  const deveIgnorarArrasto = (target) => {
+    return (
+      target.closest('#studio-panel') ||
+      target.closest('#mobile-panel-toggle') ||
+      target.closest('#speech-bubble') ||
+      target.closest('button') ||
+      target.closest('input') ||
+      target.closest('select') ||
+      target.closest('textarea')
+    );
+  };
+
+  const iniciarArrastoEmoji = (clientX, clientY) => {
+    isDraggingMonkey = true;
+    prevMouseMonkey.x = clientX;
+    prevMouseMonkey.y = clientY;
+    if (canvasContainer) canvasContainer.style.cursor = 'grabbing';
+    if (controls) controls.enabled = false;
+  };
+
+  const moverArrastoEmoji = (clientX, clientY) => {
     if (!isDraggingMonkey) return;
-    const deltaX = e.clientX - prevMouseMonkey.x;
-    const deltaY = e.clientY - prevMouseMonkey.y;
+    const deltaX = clientX - prevMouseMonkey.x;
+    const deltaY = clientY - prevMouseMonkey.y;
 
-    monkeyBasePos.x += deltaX * 0.005;
-    monkeyBasePos.y -= deltaY * 0.005;
+    // Move o emoji proporcionalmente à tela
+    monkeyBasePos.x += deltaX * 0.008;
+    monkeyBasePos.y -= deltaY * 0.008;
 
-    prevMouseMonkey.x = e.clientX;
-    prevMouseMonkey.y = e.clientY;
-  });
+    prevMouseMonkey.x = clientX;
+    prevMouseMonkey.y = clientY;
+  };
 
-  const pararArrastoMacaco = () => {
+  const pararArrastoEmoji = () => {
     if (isDraggingMonkey) {
       isDraggingMonkey = false;
+      if (canvasContainer) canvasContainer.style.cursor = 'grab';
       if (controls) controls.enabled = true;
     }
   };
 
-  window.addEventListener('mouseup', pararArrastoMacaco);
+  // CAPTURE: true faz nosso código rodar ANTES do OrbitControls
+  canvasContainer.addEventListener('pointerdown', (e) => {
+    if (deveIgnorarArrasto(e.target)) return;
+    if (e.button === 0 || e.button === 2 || e.pointerType === 'touch') {
+      e.stopPropagation();
+      iniciarArrastoEmoji(e.clientX, e.clientY);
+    }
+  }, { capture: true });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!isDraggingMonkey) return;
+    e.preventDefault();
+    moverArrastoEmoji(e.clientX, e.clientY);
+  }, { passive: false });
+
+  window.addEventListener('pointerup', pararArrastoEmoji);
+  window.addEventListener('pointercancel', pararArrastoEmoji);
+
   window.addEventListener('contextmenu', (e) => {
     if (isDraggingMonkey) e.preventDefault();
   });
+
+
+
+
+
+
+
+
+
 }
 
 function animate() {
