@@ -541,34 +541,81 @@ const canvasContainer = document.getElementById('canvas-container');
     }
   };
 
-  // CAPTURE: true faz nosso código rodar ANTES do OrbitControls
+// Controle de 1 dedo (arrastar) e 2 dedos (aumentar/diminuir - pinça)
+  const ponteirosAtivos = new Map();
+  let distanciaPinçaInicial = null;
+  let distanciaCameraInicial = null;
+
+  const obterDistanciaEntrePonteiros = () => {
+    const valores = Array.from(ponteirosAtivos.values());
+    if (valores.length < 2) return 0;
+    const dx = valores[0].x - valores[1].x;
+    const dy = valores[0].y - valores[1].y;
+    return Math.hypot(dx, dy);
+  };
+
   canvasContainer.addEventListener('pointerdown', (e) => {
     if (deveIgnorarArrasto(e.target)) return;
+
     if (e.button === 0 || e.button === 2 || e.pointerType === 'touch') {
       e.stopPropagation();
-      iniciarArrastoEmoji(e.clientX, e.clientY);
+      ponteirosAtivos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (ponteirosAtivos.size === 1) {
+        // 1 dedo ou mouse: arrasta o emoji
+        iniciarArrastoEmoji(e.clientX, e.clientY);
+      } else if (ponteirosAtivos.size === 2) {
+        // 2 dedos: para o arraste e inicia o zoom (pinça)
+        isDraggingMonkey = false;
+        distanciaPinçaInicial = obterDistanciaEntrePonteiros();
+        distanciaCameraInicial = camera.position.length();
+        if (controls) controls.enabled = false;
+      }
     }
   }, { capture: true });
 
   window.addEventListener('pointermove', (e) => {
-    if (!isDraggingMonkey) return;
-    e.preventDefault();
-    moverArrastoEmoji(e.clientX, e.clientY);
+    if (!ponteirosAtivos.has(e.pointerId)) return;
+
+    ponteirosAtivos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (ponteirosAtivos.size === 1 && isDraggingMonkey) {
+      e.preventDefault();
+      moverArrastoEmoji(e.clientX, e.clientY);
+    } else if (ponteirosAtivos.size === 2 && distanciaPinçaInicial > 0) {
+      e.preventDefault();
+      const distanciaAtual = obterDistanciaEntrePonteiros();
+      const fator = distanciaPinçaInicial / distanciaAtual;
+
+      // Ajusta a distância da câmera respeitando os limites do OrbitControls
+      const novaDistancia = Math.max(2.0, Math.min(20.0, distanciaCameraInicial * fator));
+      const direcao = camera.position.clone().sub(controls.target).normalize();
+      camera.position.copy(controls.target).add(direcao.multiplyScalar(novaDistancia));
+      controls.update();
+    }
   }, { passive: false });
 
-  window.addEventListener('pointerup', pararArrastoEmoji);
-  window.addEventListener('pointercancel', pararArrastoEmoji);
+  const encerrarPonteiro = (e) => {
+    ponteirosAtivos.delete(e.pointerId);
 
+    if (ponteirosAtivos.size < 2) {
+      distanciaPinçaInicial = null;
+    }
+
+    if (ponteirosAtivos.size === 0) {
+      pararArrastoEmoji();
+    } else if (ponteirosAtivos.size === 1) {
+      // Se tirou um dedo mas manteve o outro na tela, volta a arrastar suavemente
+      const restante = Array.from(ponteirosAtivos.values())[0];
+      iniciarArrastoEmoji(restante.x, restante.y);
+    }
+  };
+
+  window.addEventListener('pointerup', encerrarPonteiro);
+  window.addEventListener('pointercancel', encerrarPonteiro);
   window.addEventListener('contextmenu', (e) => {
     if (isDraggingMonkey) e.preventDefault();
   });
-
-
-
-
-
-
-
 
 
 }
